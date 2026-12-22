@@ -13,6 +13,16 @@ fn identifier_uses_uuid_byte_order_and_android_string_prefix() {
 }
 
 #[test]
+fn sidesign_headers_preserve_the_original_identifier_bytes() {
+    let expected = Identifier::decode("ABEiM0RVZneImaq7zN3u/w==").unwrap();
+    let request = HeadersRequest {
+        identifier: "00112233445566778899aabbccddeeff".into(),
+        adi_pb: "AAE=".into(),
+    };
+    assert_eq!(request.decode().unwrap(), (expected, vec![0, 1]));
+}
+
+#[test]
 fn binary_hashes_require_lowercase_and_local_user_ids_use_uppercase() {
     use anisette::{binary::verify_sha256, provisioning::local_user_id};
     let digest = "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb";
@@ -36,6 +46,10 @@ fn rejects_non_uuid_lengths_and_non_standard_base64() {
     reject(&STANDARD.encode([0; 17]));
     reject(&STANDARD.encode([0; 32]));
     reject("!");
+    reject("00112233445566778899aabbccddeef");
+    reject("00112233445566778899aabbccddeefg");
+    reject("00112233445566778899aabbccddeeff0");
+    reject("00112233-4455-6677-8899-aabbccddeeff");
     reject("ABEiM0RVZneImaq7zN3u_w==");
     reject("ABEiM0RVZneImaq7zN3u/w");
     reject(" ABEiM0RVZneImaq7zN3u/w==");

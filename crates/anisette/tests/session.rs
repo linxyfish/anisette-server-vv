@@ -103,6 +103,21 @@ fn handshake_is_ordered_and_success_drops_without_cancel() {
 }
 
 #[test]
+fn sidesign_provisioning_accepts_a_hex_identifier() {
+    let mut session = Session::<Fake>::default();
+    let message = br#"{"identifier":"00112233445566778899aabbccddeeff"}"#;
+    let reply = session.receive::<_, ()>(message, |id| {
+        assert_eq!(id.uuid(), "00112233-4455-6677-8899-AABBCCDDEEFF");
+        Ok(Fake {
+            calls: Rc::default(),
+            cpim: CPIM,
+            state: STATE,
+        })
+    });
+    assert_eq!(reply.unwrap()["result"], "GiveStartProvisioningData");
+}
+
+#[test]
 fn extended_finish_forwards_the_clients_exact_routing_value() {
     let calls = Rc::default();
     let mut session = Session::default();
