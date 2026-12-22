@@ -1,16 +1,16 @@
 # Running and deployment
 
-Start with the [README quick start](../README.md#quick-start-ghcr-container), or see the configuration details below. For backend selection and client compatibility, see [Compatibility](compatibility.md).
+Start with the [README quick start](../README.md#quick-start-docker-compose), or see the configuration details below. For backend selection and client compatibility, see [Compatibility](compatibility.md).
 
 ## Docker (GHCR)
 
-CI publishes multi-architecture images (`linux/amd64` and `linux/arm64`) to GitHub Container Registry (`ghcr.io/fdkevin0/anisette-server-rs`). Both `:latest` and `:main` track successful `main` branch builds; version tags such as `:0.1.0` pin releases. Each image bundles all three verified Apple ADI backends (`android`, `macos`, and `windows`).
+CI publishes multi-architecture images (`linux/amd64` and `linux/arm64`) to GitHub Container Registry (`ghcr.io/linxyfish/anisette-server-vv`). Both `:latest` and `:main` track successful `main` branch builds; version tags such as `:0.1.0` pin releases. Each image bundles all three verified Apple ADI backends (`android`, `macos`, and `windows`).
 
 ```sh
 docker volume create anisette-macos-data
 docker run --rm --name anisette-macos -p 127.0.0.1:6969:6969 \
   --mount type=volume,src=anisette-macos-data,dst=/data \
-  ghcr.io/fdkevin0/anisette-server-rs:latest --backend macos
+  ghcr.io/linxyfish/anisette-server-vv:latest --backend macos
 ```
 
 Use `--backend android`, `--backend macos`, or `--backend windows` (or `ANISETTE_BACKEND`) to set the default backend at startup, or pass `?backend=android|macos|windows` on individual API requests. Each V1 backend stores its state at `/data/<backend>/identity.json` (initialized lazily on first request for non-default backends), with automatic fallback to a legacy root `/data/identity.json` when its recorded `backend` matches. Do not share a state volume across concurrent container instances.
@@ -82,21 +82,12 @@ The repository includes a [Render Blueprint](../render.yaml) that deploys `ghcr.
 
 ### Docker Compose
 
-To update a running macOS service, keep its existing volume name, change only the settings you want to pin, and run `docker compose up -d`. Restart native processes after changing the environment.
+Follow the [Compose quick start](../README.md#quick-start-docker-compose) from the repository root. The [Compose file](../docker-compose.example.yaml) builds both services locally. It sets the server's default backend with `--backend macos` and overrides `ANISETTE_MACOS_V3_ROUTING`. Remove that variable to use the compiled fallback.
 
-```yaml
-services:
-  anisette:
-    image: ghcr.io/fdkevin0/anisette-server-rs:latest
-    ports: ["127.0.0.1:6969:6969"]
-    volumes: ["device:/data"]
-    environment:
-      ANISETTE_BACKEND: "macos"
-      ANISETTE_MACOS_V3_ROUTING: "50660608"
-      ANISETTE_LOCALE: "fr_FR"
-volumes:
-  device:
-    name: anisette-macos-data
+For an existing deployment, keep the external volume name and stop any other server using it before switching. The gateway proxies HTTP and WebSocket requests to `anisette-v3:6969`. To use your own server list, edit [nginx.conf](../gateway/nginx.conf) and rebuild the gateway.
+
+```sh
+docker compose -f docker-compose.example.yaml up -d --build --wait
 ```
 
 ## Device state and restart
@@ -123,7 +114,7 @@ Provisioning respects `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, and `NO_PROXY` (
 To verify bundled binary loading without network access, state initialization, or validating unrelated runtime profile/routing variables:
 
 ```sh
-docker run --rm --network none ghcr.io/fdkevin0/anisette-server-rs:latest --backend android --check
+docker run --rm --network none ghcr.io/linxyfish/anisette-server-vv:latest --backend android --check
 ```
 
 Repeat with `--backend macos` or `--backend windows`.

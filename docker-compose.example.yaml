@@ -1,0 +1,46 @@
+name: anisette
+services:
+  anisette-v3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: anisette-v3
+    user: "10001:10001"
+    command: ["--backend", "macos"]
+    environment:
+      # Used only when both the client and saved state lack a nonzero route.
+      # Observed during local Apple device provisioning on 2026-12-21. Varies by session.
+      ANISETTE_MACOS_V3_ROUTING: "67437824"
+    restart: always
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/6969;
+          printf 'HEAD /v3/client_info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r proto status rest <&3;
+          test "$$status" = 200
+      start_period: 8s
+      start_interval: 1s
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - macos-state:/data
+  anisette-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: anisette-gateway
+    depends_on:
+      anisette-v3:
+        condition: service_healthy
+    restart: always
+    ports:
+      - "6969:6969"
+volumes:
+  macos-state:
+    name: anisette_anisette-rs_macos_state
+    external: true
